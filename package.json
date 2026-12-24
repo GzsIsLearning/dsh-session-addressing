@@ -1,0 +1,51 @@
+{
+  "name": "@local/dsh-session-addressing",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Architecture-agnostic session:// context addressing: automatic pre-step reference expansion for agents, compact UI projection cards with neighbor browsing, and live plugin settings.",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/GzsIsLearning/dsh-session-addressing.git"
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.1"
+  },
+  "exports": {
+    ".": "./src/index.js",
+    "./client": "./src/client.js",
+    "./uri": "./src/uri.js",
+    "./projection": "./src/projection.js",
+    "./hydration": "./src/hydration.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "3.20.0"
+  },
+  "files": [
+    "src",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-chat",
+        "@deepseek-ai/dsh-client-ui-plugin-manager",
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}

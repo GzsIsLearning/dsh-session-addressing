@@ -1,0 +1,17 @@
+# @local/dsh-session-addressing — Universal `session://` context addressing.
+#
+# Mounts at the Host root so every Agent preset (standard, supersession,
+# anysession, workflow children, etc.) inherits:
+#   - `session_read` tool + addressing guidance
+#   - `agent/pre-step` inline `session://` auto-hydration
+#   - `sessionAddressing` Remote service for Web UI projection cards & citing
+
+- insert:
+    - id: session-addressing
+      name: '@local/dsh-session-addressing'
+      config:
+        autoHydrate: true
+        maxHydrateUris: 5
+        maxHydrateChars: 12000
+        maxAutoSpan: 6
+        reasoningPreviewChars: 200

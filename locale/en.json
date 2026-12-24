@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session addressing (session://)",
+    "description": "Adds universal session:// context pointers across every preset so agents and users exchange exact event coordinates instead of lossy paraphrases. Inbound session:// URIs can auto-expand into reference text and bounded reasoning previews before model steps (single-hop, non-recursive; window sizes and budgets editable live on this page), with session_read for full thinking and neighbor windows on demand. Chat renders reference cards for browsing context and opening source sessions, while the message action bar and text-selection menu copy session:// addresses to the clipboard."
+  }
+}
