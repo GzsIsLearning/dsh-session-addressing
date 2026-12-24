@@ -316,7 +316,7 @@ test('client bundle registers lazy factory, theme-token CSS, updated locale, 7 s
     'conversation.chat.assistant-actions',
     'conversation.chat.user-actions',
     'conversation.chat.selection-actions',
-    'plugins.bundle.config:@local/dsh-session-addressing',
+    'plugins.bundle.config:dsh-session-addressing',
   ])
 
   const sourceText = fs.readFileSync(CLIENT_FILE, 'utf8')
@@ -453,7 +453,7 @@ test('bundle settings form renders 5 controls, validates bounds, saves only chan
   const formScope = makeFormScope()
   const m = mountClient({ configFormsMock: { get: () => formScope }, t })
   const slot = m.slotRegistrations.find(r => r.spec.name === 'plugins.bundle.config')
-  assert.equal(slot.spec.key, '@local/dsh-session-addressing')
+  assert.equal(slot.spec.key, 'dsh-session-addressing')
   assert.equal(slot.component({ view: 'summary', t: undefined }), null)
 
   const harness = m.createHarness()

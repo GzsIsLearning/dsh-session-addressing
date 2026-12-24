@@ -1,7 +1,8 @@
 {
-  "name": "@local/dsh-session-addressing",
+  "name": "dsh-session-addressing",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "Architecture-agnostic session:// context addressing: automatic pre-step reference expansion for agents, compact UI projection cards with neighbor browsing, and live plugin settings.",
   "type": "module",
   "repository": {
@@ -28,7 +29,8 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "dsh": {
     "bundle": {

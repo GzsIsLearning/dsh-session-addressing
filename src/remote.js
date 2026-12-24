@@ -1,5 +1,5 @@
 /**
- * Source-mode Typert Remote service for the Web GUI half of `@local/dsh-session-addressing`.
+ * Source-mode Typert Remote service for the Web GUI half of `dsh-session-addressing`.
  *
  * Endpoints under namespace `sessionAddressing` put the target `sessionId` first:
  * Typert Gateway's default Session resource resolver then applies the normal

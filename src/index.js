@@ -1,5 +1,5 @@
 /**
- * `@local/dsh-session-addressing` — Host plugin entry.
+ * `dsh-session-addressing` — Host plugin entry.
  *
  * Provides architecture-agnostic `session://` addressing across every DSH preset:
  *   1. Global `session_read` tool + system-prompt addressing guidance

@@ -1,4 +1,4 @@
-# Session Addressing (`@local/dsh-session-addressing`)
+# Session Addressing (`dsh-session-addressing`)
 
 Architecture-agnostic `session://` context addressing for DeepSeek Harness. Built around **"write pointer, read projection"**: agents and humans exchange compact `session://<id>/events/<seq>` coordinates instead of paraphrasing transcripts—saving output tokens, preserving verbatim provenance, and exposing reasoning chains on demand.
 
@@ -84,3 +84,7 @@ dsh plugin --profile web add /absolute/path/to/dsh-session-addressing
 ```sh
 node --test test/*.test.js
 ```
+
+## License
+
+[MIT](./LICENSE)

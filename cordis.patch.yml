@@ -1,4 +1,4 @@
-# @local/dsh-session-addressing — Universal `session://` context addressing.
+# dsh-session-addressing — Universal `session://` context addressing.
 #
 # Mounts at the Host root so every Agent preset (standard, supersession,
 # anysession, workflow children, etc.) inherits:
@@ -8,7 +8,7 @@
 
 - insert:
     - id: session-addressing
-      name: '@local/dsh-session-addressing'
+      name: 'dsh-session-addressing'
       config:
         autoHydrate: true
         maxHydrateUris: 5

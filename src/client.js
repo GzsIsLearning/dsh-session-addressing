@@ -1,5 +1,5 @@
 /**
- * `@local/dsh-session-addressing/client` — Web UI half.
+ * `dsh-session-addressing/client` — Web UI half.
  *
  * Follows DSH 0.3 Client conventions strictly:
  *   - Side-effect-free lazy CJS factory; stylesheet lifecycle is owned per mount by `ctx.effect`
@@ -14,13 +14,13 @@
  */
 
 window.__ModuleLoader__.load({
-  id: '@local/dsh-session-addressing',
+  id: 'dsh-session-addressing',
   factory(require) {
     const React = require('react')
     const h = React.createElement
     const { useCallback, useEffect, useId, useMemo, useRef, useState } = React
 
-    const PACKAGE_ID = '@local/dsh-session-addressing'
+    const PACKAGE_ID = 'dsh-session-addressing'
     const LOCALE_NS = 'sessionAddressing'
     const REMOTE_NS = 'sessionAddressing'
     const STYLE_ATTR = 'data-dsh-session-addressing'
