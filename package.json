@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-addressing",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "license": "MIT",
   "description": "Architecture-agnostic session:// context addressing: automatic pre-step reference expansion for agents, compact UI projection cards with neighbor browsing, and live plugin settings.",
@@ -44,6 +44,9 @@
         "@deepseek-ai/dsh-client-ui-chat",
         "@deepseek-ai/dsh-client-ui-plugin-manager",
         "@deepseek-ai/dsh-client-ui-settings"
+      ],
+      "external": [
+        "@deepseek-ai/dsh-client-ui-primitives/client"
       ]
     }
   },

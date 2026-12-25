@@ -6,11 +6,11 @@
  *   - Every color uses official `--dsw-alias-*` theme tokens and font scaling tokens
  *   - Every visible label routes through `ctx.locale` (`zh` + `en` + built-in locale fallbacks)
  *   - Surfaces:
- *       1. `conversation.chat.markdown.fence` (`session` & `session-ref`): inline projection cards
- *       2. `conversation.chat.turnTail`: projection cards for bare `session://` URIs in turn prose
- *       3. `conversation.chat.assistant-actions` & `conversation.chat.user-actions`: copy `session://` address
- *       4. `conversation.chat.selection-actions`: copy exact code-point `session://` address to clipboard
- *       5. `plugins.bundle.config`: live volatile settings form on the bundle's Plugin Manager page
+ *       1. `conversation.chat.markdown.fence` (`session` & `session-ref`): in-place projection cards
+ *          (bare `session://` URIs in prose intentionally do NOT spawn end-of-turn tail cards)
+ *       2. `conversation.chat.assistant-actions` & `conversation.chat.user-actions`: copy `session://` address
+ *       3. `conversation.chat.selection-actions`: copy exact code-point `session://` address to clipboard
+ *       4. `plugins.bundle.config`: live volatile settings form on the bundle's Plugin Manager page
  */
 
 window.__ModuleLoader__.load({
@@ -19,6 +19,13 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
     const { useCallback, useEffect, useId, useMemo, useRef, useState } = React
+    let MarkdownText = null
+    try {
+      const primitives = require('@deepseek-ai/dsh-client-ui-primitives/client')
+      MarkdownText = primitives?.MarkdownText ? primitives.MarkdownText : null
+    } catch {
+      MarkdownText = null
+    }
 
     const PACKAGE_ID = 'dsh-session-addressing'
     const LOCALE_NS = 'sessionAddressing'
@@ -40,6 +47,16 @@ window.__ModuleLoader__.load({
       'card.backToOrigin': '↩ 回到原引用',
       'card.copied': '已复制',
       'card.copyFailed': '复制失败',
+      'card.showRaw': '原文',
+      'card.showRendered': '预览',
+      'card.rawTitle': '显示原文（Markdown 源码）',
+      'card.renderedTitle': '显示 Markdown 渲染预览',
+      'md.copy': '复制',
+      'md.copied': '已复制',
+      'md.code': '代码',
+      'md.wrap': '自动换行',
+      'md.unwrap': '取消换行',
+      'md.footnotes': '脚注',
       'card.openSession': '打开源会话',
       'card.retry': '重试',
       'card.reasoning': '思考链',
@@ -99,6 +116,16 @@ window.__ModuleLoader__.load({
       'card.backToOrigin': '↩ Back to cited URI',
       'card.copied': 'Copied',
       'card.copyFailed': 'Copy failed',
+      'card.showRaw': 'Raw',
+      'card.showRendered': 'Preview',
+      'card.rawTitle': 'Show raw Markdown source',
+      'card.renderedTitle': 'Show rendered Markdown preview',
+      'md.copy': 'Copy',
+      'md.copied': 'Copied',
+      'md.code': 'Code',
+      'md.wrap': 'Wrap',
+      'md.unwrap': 'Unwrap',
+      'md.footnotes': 'Footnotes',
       'card.openSession': 'Open source session',
       'card.retry': 'Retry',
       'card.reasoning': 'Reasoning',
@@ -145,7 +172,7 @@ window.__ModuleLoader__.load({
 
     const CSS_TEXT = [
       '.dshsa-stack { display: flex; flex-direction: column; gap: 8px; margin: 4px 0; }',
-      '.dshsa-card { border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-md, 10px); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); overflow: hidden; font: var(--dsw-font-xs-13, 13px/1.55 sans-serif); min-height: 64px; }',
+      '.dshsa-card { border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-md, 10px); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); box-shadow: var(--dsw-shadow-lv2, var(--dsw-shadow-lv1)); overflow: hidden; font: var(--dsw-font-xs-13, 13px/1.55 sans-serif); min-height: 64px; }',
       '.dshsa-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 11px; background: var(--dsw-alias-bg-layer-2); border-bottom: 1px solid var(--dsw-alias-border-l1); }',
       '.dshsa-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }',
       '.dshsa-badge { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-brand-primary); font-size: calc(11px + var(--dsh-content-font-delta, 0px)); font-weight: 600; white-space: nowrap; }',
@@ -157,12 +184,15 @@ window.__ModuleLoader__.load({
       '.dshsa-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }',
       '.dshsa-btn { padding: 2px 8px; min-width: 58px; border-radius: var(--dsw-radius-sm, 6px); border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); font-size: calc(11.5px + var(--dsh-content-font-delta, 0px)); line-height: 1.4; cursor: pointer; white-space: nowrap; }',
       '.dshsa-btn:hover:not(:disabled) { border-color: var(--dsw-alias-border-l2); color: var(--dsw-alias-label-primary); }',
+      '.dshsa-btn[aria-pressed="true"] { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); }',
       '.dshsa-btn:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }',
       '.dshsa-btn:disabled { opacity: 0.42; cursor: default; }',
       '.dshsa-body { padding: 9px 12px; display: flex; flex-direction: column; gap: 8px; }',
       '.dshsa-frag { display: flex; flex-direction: column; gap: 4px; }',
       '.dshsa-frag-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: calc(11.5px + var(--dsh-content-font-delta, 0px)); color: var(--dsw-alias-label-secondary); }',
       '.dshsa-text { margin: 0; white-space: pre-wrap; word-break: break-word; color: var(--dsw-alias-label-primary); font-family: inherit; max-height: 320px; overflow-y: auto; border-radius: 4px; }',
+      '.dshsa-md { max-height: 320px; overflow-y: auto; overflow-x: hidden; border-radius: 4px; color: var(--dsw-alias-label-primary); font-size: calc(12.5px + var(--dsh-content-font-delta, 0px)); line-height: 1.6; }',
+      '.dshsa-md pre { max-width: 100%; overflow-x: auto; }',
       '.dshsa-text:focus-visible, .dshsa-reasoning-text:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }',
       '.dshsa-reasoning { padding: 7px 10px; border-radius: var(--dsw-radius-sm, 7px); border: 1px dashed var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); display: flex; flex-direction: column; gap: 5px; }',
       '.dshsa-reasoning-text { margin: 0; white-space: pre-wrap; word-break: break-word; font-size: calc(12px + var(--dsh-content-font-delta, 0px)); color: var(--dsw-alias-label-secondary); max-height: 260px; overflow-y: auto; border-radius: 4px; }',
@@ -213,14 +243,12 @@ window.__ModuleLoader__.load({
     ].join('\n')
 
     const INLINE_URI_RE = /session:\/\/[A-Za-z0-9._-]{1,160}\/(?:events\/\d+(?:-\d+)?|turn\/\d+(?:\/message\/\d+|-\d+)?)(?:\?[A-Za-z0-9=&_%.-]+)?/gu
-    const FENCE_RE = /```(?:session|session-ref)\b[^\n]*\n([\s\S]*?)```/gu
 
-    function extractUrisFromText(text, excludeFenced) {
+    function extractUrisFromText(text) {
       if (typeof text !== 'string' || !text.includes('session://')) return []
-      const src = excludeFenced ? text.replace(FENCE_RE, '') : text
       const seen = new Set()
       const out = []
-      for (const m of src.matchAll(INLINE_URI_RE)) {
+      for (const m of text.matchAll(INLINE_URI_RE)) {
         const uri = m[0].replace(/[.,;:!?)]+$/u, '')
         if (!seen.has(uri)) {
           seen.add(uri)
@@ -229,37 +257,6 @@ window.__ModuleLoader__.load({
         }
       }
       return out
-    }
-
-    function extractTurnBareUrisKey(snapshot, turnNumber) {
-      if (!snapshot?.locations || !snapshot?.nodes) return ''
-      const keys = snapshot.locations.getTurn(turnNumber)
-      if (!Array.isArray(keys) || keys.length === 0) return ''
-      const seen = new Set()
-      const out = []
-      for (const key of keys) {
-        const node = snapshot.nodes.get(key)
-        if (!node) continue
-        const texts = []
-        if (node.kind === 'assistant-step' && Array.isArray(node.data?.blocks)) {
-          for (const b of node.data.blocks) {
-            if (b?.kind === 'text' && typeof b.text === 'string') texts.push(b.text)
-          }
-        } else if ((node.kind === 'user' || node.kind === 'steering') && Array.isArray(node.data?.content)) {
-          for (const b of node.data.content) {
-            if (b?.type === 'text' && typeof b.text === 'string') texts.push(b.text)
-          }
-        }
-        if (texts.length === 0) continue
-        for (const uri of extractUrisFromText(texts.join('\n'), true)) {
-          if (!seen.has(uri)) {
-            seen.add(uri)
-            out.push(uri)
-            if (out.length >= 6) return out.join('\n')
-          }
-        }
-      }
-      return out.join('\n')
     }
 
     /** Split `session://<long-id>/<coord>` into compact short-id + prominent coordinate pill. */
@@ -461,6 +458,7 @@ window.__ModuleLoader__.load({
       const [afterCount, setAfterCount] = useState(0)
       const [reloadSeq, setReloadSeq] = useState(0)
       const [state, setState] = useState({ loading: true, data: null, error: null })
+      const [rawView, setRawView] = useState(false)
 
       useEffect(() => {
         setActiveUri(initialUri)
@@ -491,6 +489,20 @@ window.__ModuleLoader__.load({
         && (afterCount === 0 || (data.neighbors?.after?.length ?? 0) >= afterCount))
       const canOpenOtherSession = Boolean(openSession && data?.sessionId && data.sessionId !== currentSessionId)
       const uriParts = useMemo(() => summarizeUriParts(activeUri), [activeUri])
+      const hasTextFragments = Boolean(data?.fragments?.some(f => f.blockType !== 'reasoning'))
+      const effectiveRaw = rawView || !MarkdownText
+      const mdLabels = useMemo(() => ({
+        code: {
+          copyLabel: formatText(t, 'md.copy'),
+          copiedLabel: formatText(t, 'md.copied'),
+          toolbarLabels: {
+            codeLabel: formatText(t, 'md.code'),
+            wrapLabel: formatText(t, 'md.wrap'),
+            unwrapLabel: formatText(t, 'md.unwrap'),
+          },
+        },
+        footnotes: formatText(t, 'md.footnotes'),
+      }), [t])
 
       const renderNeighborList = (items, tagKey) => {
         if (!Array.isArray(items) || items.length === 0) return null
@@ -553,6 +565,14 @@ window.__ModuleLoader__.load({
             disabled: state.loading || !canLoadLater,
             onClick: () => setAfterCount(c => Math.min(20, c + 2)),
           }, formatText(t, 'card.later')),
+          MarkdownText && hasTextFragments ? h('button', {
+            type: 'button',
+            className: 'dshsa-btn',
+            title: formatText(t, rawView ? 'card.renderedTitle' : 'card.rawTitle'),
+            'aria-label': formatText(t, rawView ? 'card.renderedTitle' : 'card.rawTitle'),
+            'aria-pressed': rawView,
+            onClick: () => setRawView(v => !v),
+          }, formatText(t, rawView ? 'card.showRendered' : 'card.showRaw')) : null,
           canOpenOtherSession && !data?.sessionTitle ? h('button', {
             type: 'button',
             className: 'dshsa-btn',
@@ -581,7 +601,10 @@ window.__ModuleLoader__.load({
                 h('span', null, `${formatText(t, 'card.turn', { turn: frag.turn })} · ${roleLabelOf(t, frag.role)}`),
                 frag.eventSeq !== undefined ? h('code', { className: 'dshsa-coord' }, `events/${frag.eventSeq}`) : null,
               ),
-              h('pre', { className: 'dshsa-text', tabIndex: 0 }, frag.text),
+              effectiveRaw
+                ? h('pre', { className: 'dshsa-text', tabIndex: 0 }, frag.text)
+                : h('div', { className: 'dshsa-md' },
+                  h(MarkdownText, { text: frag.text, streaming: false, labels: mdLabels, variant: 'compact' })),
             )
         )) : null,
         data ? renderNeighborList(data.neighbors?.after, 'card.neighborAfter') : null,
@@ -591,29 +614,8 @@ window.__ModuleLoader__.load({
     function createFenceComponent(rpcCall, openSession) {
       return function SessionFenceLayer(props) {
         if (props.streaming) return props.children
-        const uris = extractUrisFromText(props.code, false)
+        const uris = extractUrisFromText(props.code)
         if (uris.length === 0) return props.children
-        return h('div', { className: 'dshsa-stack' },
-          uris.map(uri => h(SessionProjectionCard, {
-            key: uri,
-            initialUri: uri,
-            currentSessionId: props.sessionId,
-            rpcCall,
-            openSession,
-            t: props.t,
-          })))
-      }
-    }
-
-    function createTurnTailComponent(rpcCall, openSession) {
-      return function SessionTurnTail(props) {
-        const turnNumber = props.turn?.turn
-        // Select a primitive joined string so `useChat` (Object.is) stays stable across unrelated token updates!
-        const joinedUris = props.useChat(snapshot => Number.isInteger(turnNumber)
-          ? extractTurnBareUrisKey(snapshot, turnNumber)
-          : '')
-        const uris = useMemo(() => (joinedUris ? joinedUris.split('\n').filter(Boolean) : []), [joinedUris])
-        if (uris.length === 0) return null
         return h('div', { className: 'dshsa-stack' },
           uris.map(uri => h(SessionProjectionCard, {
             key: uri,
@@ -940,7 +942,6 @@ window.__ModuleLoader__.load({
         }
 
         const FenceCard = createFenceComponent(rpc.call, openSession)
-        const TurnTailCards = createTurnTailComponent(rpc.call, openSession)
         const CopyUriAction = createCopyMessageUriAction(rpc.call)
         const SelectionCiteAction = createSelectionCiteAction(rpc.call)
         const settingsScope = ctx.configForms.get('session-addressing')
@@ -956,13 +957,6 @@ window.__ModuleLoader__.load({
             locale: LOCALE_NS,
           }, FenceCard))
         }
-
-        ctx.slots.inject('conversation.chat.turnTail', () => ctx.slots.register({
-          name: 'conversation.chat.turnTail',
-          id: `${PACKAGE_ID}/turn-tail`,
-          order: 15,
-          locale: LOCALE_NS,
-        }, TurnTailCards))
 
         ctx.slots.inject('conversation.chat.assistant-actions', () => ctx.slots.register({
           name: 'conversation.chat.assistant-actions',

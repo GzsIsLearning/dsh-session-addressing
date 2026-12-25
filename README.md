@@ -57,7 +57,8 @@ dsh plugin --profile web add /absolute/path/to/dsh-session-addressing
    - 支持邻接窗口、`?type=reasoning` 全文思考、`offset`/`limit` 精确字符切片（适合超大事件避免触发预算降级）。
 
 4. **Compact Chat UI Cards & Clipboard Address Copying / 精简引用卡片与会话地址复制**
-   - ` ```session ` fences and bare `session://` URIs in turn replies render cards with **Earlier / Later context**, collapsible reasoning preview/full text, and click-to-open source session. Text in cards is selected and copied directly—no redundant per-card copy/insert buttons.
+   - ` ```session ` / ` ```session-ref ` fences render **in-place projection cards** exactly where the fence sits in the message (the raw URI string inside the fence is replaced by the card, and turn-end tail cards are intentionally disabled so bare URIs never pile up at the end of a message).
+   - Cards carry a soft official shadow (`--dsw-shadow-lv2`), **Earlier / Later context**, collapsible reasoning preview/full text, and click-to-open source session. Visible message text renders with the host's own Markdown renderer (`compact` variant) by default and offers a per-card **原文 / 预览** toggle to switch between exact verbatim source and rendered Markdown. Reasoning stays plain text so CoT symbols never get mangled. There are no per-card copy/insert buttons—select text to copy directly.
    - Message action bars keep an icon button to copy the message's `session://` address. Selecting text offers **「复制会话地址」**, which copies the exact code-point `session://` URI (`?offset=&limit=`) straight to the clipboard, shows an animated green check + 「已复制」 in place for ~1.2s while keeping the original text selection intact, and then auto-dismisses the menu (reduced-motion preferences respected).
 
 5. **Live Settings on the Plugin Page / 插件页实时参数设置**

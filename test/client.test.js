@@ -174,11 +174,16 @@ function loadClientModule(delegate, clipboardWrites = [], timers = makeFakeTimer
   return registered
 }
 
-function mountClient({ clipboardWrites = [], configFormsMock, remoteApi, t } = {}) {
+function MockMarkdownText() {
+  return null
+}
+
+function mountClient({ clipboardWrites = [], configFormsMock, remoteApi, primitives } = {}) {
   const delegate = makeHookDelegate()
   const timers = makeFakeTimers()
   const entry = loadClientModule(delegate, clipboardWrites, timers)
-  const plugin = entry.factory(() => delegate)
+  const resolvedPrimitives = primitives !== undefined ? primitives : { MarkdownText: MockMarkdownText }
+  const plugin = entry.factory(mod => mod === 'react' ? delegate : resolvedPrimitives)
 
   const slotRegistrations = []
   let localeRegistered = null
@@ -230,11 +235,11 @@ function walkTree(node, visit, seen = new Set()) {
   }
   if (seen.has(node)) return
   seen.add(node)
+  visit(node)
   if (typeof node.type === 'function') {
     walkTree(node.type(node.props), visit, seen)
     return
   }
-  visit(node)
   for (const k of node.children ?? []) walkTree(k, visit, seen)
 }
 
@@ -293,7 +298,7 @@ function makeFormScope(initial = defaultSettingsSnapshot()) {
   }
 }
 
-test('client bundle registers lazy factory, theme-token CSS, updated locale, 7 slots and settings namespace', (t) => {
+test('client bundle registers lazy factory, theme-token CSS, updated locale, 6 slots (no turnTail) and settings namespace', (t) => {
   const formScope = makeFormScope()
   let requestedNamespace
   const configFormsMock = { get: (id) => { requestedNamespace = id; return formScope } }
@@ -312,12 +317,12 @@ test('client bundle registers lazy factory, theme-token CSS, updated locale, 7 s
   assert.deepEqual(slotNames, [
     'conversation.chat.markdown.fence:session',
     'conversation.chat.markdown.fence:session-ref',
-    'conversation.chat.turnTail',
     'conversation.chat.assistant-actions',
     'conversation.chat.user-actions',
     'conversation.chat.selection-actions',
     'plugins.bundle.config:dsh-session-addressing',
   ])
+  assert.ok(!slotNames.some(s => s.startsWith('conversation.chat.turnTail')), 'bare URI tail cards must be disabled')
 
   const sourceText = fs.readFileSync(CLIENT_FILE, 'utf8')
   assert.doesNotMatch(sourceText, /rgba\(128,\s*128,\s*128/u)
@@ -327,8 +332,9 @@ test('client bundle registers lazy factory, theme-token CSS, updated locale, 7 s
   assert.match(sourceText, /prefers-reduced-motion: reduce/u)
 })
 
-test('projection card removes copy/insert buttons, keeps context buttons and works with earlier/later paging', async (t) => {
+test('projection card defaults to Markdown preview with raw/preview toggle, and keeps context buttons and paging', async (t) => {
   const resolveCalls = []
+  const sampleText = '**可直接选中复制的正文**'
   const remoteApi = {
     remote: { $mount: async () => {} },
     api: {
@@ -343,14 +349,14 @@ test('projection card removes copy/insert buttons, keeps context buttons and wor
           prevUri: 'session://sess-01/events/1',
           nextUri: 'session://sess-01/events/3',
           neighbors: { before: [], after: [] },
-          fragments: [{ blockType: 'text', text: '可直接选中复制的正文', turn: 1, role: 'assistant', eventSeq: 2 }],
+          fragments: [{ blockType: 'text', text: sampleText, turn: 1, role: 'assistant', eventSeq: 2 }],
         }
       },
       locateMessage: async () => ({ ok: true, uri: 'session://sess-01/events/2' }),
     },
   }
   const configFormsMock = { get: () => makeFormScope() }
-  const m = mountClient({ configFormsMock, remoteApi, t })
+  const m = mountClient({ configFormsMock, remoteApi })
   const fence = m.slotRegistrations.find(r => r.spec.name === 'conversation.chat.markdown.fence')
   const harness = m.createHarness()
   t.after(() => harness.dispose())
@@ -361,20 +367,76 @@ test('projection card removes copy/insert buttons, keeps context buttons and wor
   await flushAsync()
   tree = harness.rerender()
 
-  const buttons = findAll(tree, n => n.type === 'button').map(b => textOf(b)).filter(Boolean)
+  const buttonTexts = () => findAll(tree, n => n.type === 'button').map(b => textOf(b)).filter(Boolean)
   for (const forbidden of ['复制内容', '复制思考', '复制地址', '插入输入框']) {
-    assert.ok(!buttons.includes(forbidden), `card must not contain button "${forbidden}"`)
+    assert.ok(!buttonTexts().includes(forbidden), `card must not contain button "${forbidden}"`)
   }
-  assert.ok(buttons.includes('▲ 更早上下文'))
-  assert.ok(buttons.includes('▼ 更晚上下文'))
-  const preTexts = findAll(tree, n => n.type === 'pre').map(textOf)
-  assert.ok(preTexts.some(txt => txt.includes('可直接选中复制的正文')))
+  assert.ok(buttonTexts().includes('▲ 更早上下文'))
+  assert.ok(buttonTexts().includes('▼ 更晚上下文'))
+
+  // Default: rendered via official MarkdownText with compact variant; no raw <pre> for text fragment
+  const mdNodes = findAll(tree, n => n.type === MockMarkdownText)
+  assert.equal(mdNodes.length, 1)
+  assert.equal(mdNodes[0].props.text, sampleText)
+  assert.equal(mdNodes[0].props.variant, 'compact')
+  assert.equal(mdNodes[0].props.streaming, false)
+  assert.equal(findAll(tree, n => n.type === 'pre' && n.props.className === 'dshsa-text').length, 0)
+
+  // Click 原文 -> switches to exact raw source <pre>
+  const rawBtn = findAll(tree, n => n.type === 'button').find(b => textOf(b) === '原文')
+  assert.ok(rawBtn, '原文 toggle button shown')
+  assert.equal(rawBtn.props['aria-pressed'], false)
+  rawBtn.props.onClick()
+  tree = harness.rerender()
+  assert.equal(findAll(tree, n => n.type === MockMarkdownText).length, 0)
+  const rawPres = findAll(tree, n => n.type === 'pre' && n.props.className === 'dshsa-text')
+  assert.equal(rawPres.length, 1)
+  assert.equal(textOf(rawPres[0]), sampleText)
+  const previewBtn = findAll(tree, n => n.type === 'button').find(b => textOf(b) === '预览')
+  assert.ok(previewBtn, '预览 button shown after switching to raw')
+  assert.equal(previewBtn.props['aria-pressed'], true)
+
+  // Click 预览 -> back to Markdown rendered view
+  previewBtn.props.onClick()
+  tree = harness.rerender()
+  assert.equal(findAll(tree, n => n.type === MockMarkdownText).length, 1)
 
   const earlierBtn = findAll(tree, n => n.type === 'button').find(b => textOf(b) === '▲ 更早上下文')
   earlierBtn.props.onClick()
   await flushAsync()
   harness.rerender()
   assert.equal(resolveCalls.at(-1).before, 2)
+})
+
+test('projection card falls back to plain raw text without toggle when MarkdownText module is unavailable', async (t) => {
+  const remoteApi = {
+    remote: { $mount: async () => {} },
+    api: {
+      resolve: async () => ({
+        ok: true,
+        sessionId: 'sess-01',
+        hasMoreBefore: false,
+        hasMoreAfter: false,
+        neighbors: { before: [], after: [] },
+        fragments: [{ blockType: 'text', text: '原始 **文本**', turn: 1, role: 'assistant', eventSeq: 2 }],
+      }),
+    },
+  }
+  const m = mountClient({ configFormsMock: { get: () => makeFormScope() }, remoteApi, primitives: {} })
+  const fence = m.slotRegistrations.find(r => r.spec.name === 'conversation.chat.markdown.fence')
+  const harness = m.createHarness()
+  t.after(() => harness.dispose())
+
+  const stackTree = fence.component({ streaming: false, code: 'session://sess-01/events/2', sessionId: 'sess-01' })
+  const cardElement = stackTree.children.flat(Infinity)[0]
+  harness.render(cardElement.type, cardElement.props)
+  await flushAsync()
+  const tree = harness.rerender()
+  const pre = findAll(tree, n => n.type === 'pre' && n.props.className === 'dshsa-text')
+  assert.equal(pre.length, 1)
+  assert.equal(textOf(pre[0]), '原始 **文本**')
+  const btns = findAll(tree, n => n.type === 'button').map(b => textOf(b))
+  assert.ok(!btns.includes('原文'))
 })
 
 test('selection menu copies address, shows animated check feedback before delayed dismiss, and preserves selection', async (t) => {
